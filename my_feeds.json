@@ -1,194 +1,226 @@
 {
   "feeds": [
     {
-      "category": "Programming",
       "name": "Better Programming",
-      "url": "https://medium.com/feed/better-programming"
+      "url": "https://medium.com/feed/better-programming",
+      "category": "Programming",
+      "enabled": true
     },
     {
-      "category": "Technology",
       "name": "Tech Crunch",
-      "url": "https://techcrunch.com/rss"
+      "url": "https://techcrunch.com/rss",
+      "category": "Technology",
+      "enabled": true
     },
     {
-      "category": "Technology",
       "name": "Wired",
-      "url": "https://www.wired.com/feed"
-    },
-    {
+      "url": "https://www.wired.com/feed",
       "category": "Technology",
+      "enabled": true
+    },
+    {
       "name": "The Verge",
-      "url": "https://www.theverge.com/rss/index.xml"
+      "url": "https://www.theverge.com/rss/index.xml",
+      "category": "Technology",
+      "enabled": true
     },
     {
-      "category": "Artificial Intelligence",
       "name": "DeepMind Blog",
-      "url": "https://deepmind.com/blog/feed/basic/"
-    },
-    {
+      "url": "https://deepmind.com/blog/feed/basic/",
       "category": "Artificial Intelligence",
-      "name": "OpenAI Blog",
-      "url": "https://openai.com/blog/rss"
+      "enabled": true
     },
     {
-      "category": "Sports",
+      "name": "OpenAI Blog",
+      "url": "https://openai.com/blog/rss",
+      "category": "Artificial Intelligence",
+      "enabled": true
+    },
+    {
       "name": "ESPN",
       "url": "https://www.espn.com/espn/rss/news",
+      "category": "Sports",
       "enabled": false
     },
     {
-      "category": "Sports",
       "name": "Sky Sports",
       "url": "https://www.skysports.com/rss/12040",
+      "category": "Sports",
       "enabled": false
     },
     {
-      "category": "News",
       "name": "Reuters",
-      "url": "https://www.reutersagency.com/feed/"
-    },
-    {
+      "url": "https://www.reutersagency.com/feed/",
       "category": "News",
+      "enabled": true
+    },
+    {
       "name": "BBC News",
-      "url": "http://feeds.bbci.co.uk/news/rss.xml"
+      "url": "http://feeds.bbci.co.uk/news/rss.xml",
+      "category": "News",
+      "enabled": true
     },
     {
-      "category": "Science",
       "name": "Nature",
-      "url": "https://www.nature.com/nature.rss"
-    },
-    {
+      "url": "https://www.nature.com/nature.rss",
       "category": "Science",
+      "enabled": true
+    },
+    {
       "name": "Scientific American",
-      "url": "https://www.scientificamerican.com/rss/feed/"
+      "url": "https://www.scientificamerican.com/rss/feed/",
+      "category": "Science",
+      "enabled": true
     },
     {
-      "category": "Business",
       "name": "Financial Times",
-      "url": "https://www.ft.com/rss/home"
+      "url": "https://www.ft.com/rss/home",
+      "category": "Business",
+      "enabled": true
     },
     {
-      "category": "Entertainment",
       "name": "Variety",
-      "url": "https://variety.com/feed/"
-    },
-    {
+      "url": "https://variety.com/feed/",
       "category": "Entertainment",
+      "enabled": true
+    },
+    {
       "name": "Hollywood Reporter",
-      "url": "https://www.hollywoodreporter.com/feed"
+      "url": "https://www.hollywoodreporter.com/feed",
+      "category": "Entertainment",
+      "enabled": true
     },
     {
-      "category": "Health",
       "name": "WebMD",
-      "url": "https://rssfeeds.webmd.com/rss/rss.aspx?RSSSource=RSS_PUBLIC"
-    },
-    {
+      "url": "https://rssfeeds.webmd.com/rss/rss.aspx?RSSSource=RSS_PUBLIC",
       "category": "Health",
+      "enabled": true
+    },
+    {
       "name": "Medical News Today",
-      "url": "https://www.medicalnewstoday.com/newsfeeds/rss/medical_news_today.xml"
+      "url": "https://www.medicalnewstoday.com/newsfeeds/rss/medical_news_today.xml",
+      "category": "Health",
+      "enabled": true
     },
     {
-      "category": "Technology",
       "name": "Ars Technica",
-      "url": "https://arstechnica.com/rss-feeds/"
+      "url": "https://arstechnica.com/rss-feeds/",
+      "category": "Technology",
+      "enabled": true
     },
     {
-      "category": "Technology",
       "name": "CNET",
-      "url": "https://www.cnet.com/rss/"
+      "url": "https://www.cnet.com/rss/",
+      "category": "Technology",
+      "enabled": true
     },
     {
-      "category": "Technology",
       "name": "Mashable",
-      "url": "https://mashable.com/feeds/rss"
+      "url": "https://mashable.com/feeds/rss",
+      "category": "Technology",
+      "enabled": true
     },
     {
-      "category": "Technology",
       "name": "Gizmodo",
-      "url": "https://gizmodo.com/rss"
-    },
-    {
+      "url": "https://gizmodo.com/rss",
       "category": "Technology",
+      "enabled": true
+    },
+    {
       "name": "AnandTech",
-      "url": "https://www.anandtech.com/rss/"
+      "url": "https://www.anandtech.com/rss/",
+      "category": "Technology",
+      "enabled": true
     },
     {
-      "category": "Artificial Intelligence",
       "name": "Machine Learning Mastery",
-      "url": "https://machinelearningmastery.com/blog/feed/"
+      "url": "https://machinelearningmastery.com/blog/feed/",
+      "category": "Artificial Intelligence",
+      "enabled": true
     },
     {
-      "category": "Artificial Intelligence",
       "name": "MarkTechPost",
-      "url": "https://www.marktechpost.com/feed/"
+      "url": "https://www.marktechpost.com/feed/",
+      "category": "Artificial Intelligence",
+      "enabled": true
     },
     {
-      "category": "Artificial Intelligence",
       "name": "BAIR Blog",
-      "url": "https://bair.berkeley.edu/blog/feed.xml"
+      "url": "https://bair.berkeley.edu/blog/feed.xml",
+      "category": "Artificial Intelligence",
+      "enabled": true
     },
     {
-      "category": "Artificial Intelligence",
       "name": "Unite.AI",
-      "url": "https://www.unite.ai/feed/"
+      "url": "https://www.unite.ai/feed/",
+      "category": "Artificial Intelligence",
+      "enabled": true
     },
     {
-      "category": "Artificial Intelligence",
       "name": "Artificial-Intelligence.Blog",
       "url": "https://artificial-intelligence.blog/feed/",
+      "category": "Artificial Intelligence",
       "enabled": false
     },
     {
-      "category": "Sports",
       "name": "Sports Illustrated",
       "url": "https://www.si.com/rss/si_topstories.rss",
+      "category": "Sports",
       "enabled": false
     },
     {
-      "category": "Sports",
       "name": "CBS Sports",
       "url": "https://www.cbssports.com/rss/headlines/",
+      "category": "Sports",
       "enabled": false
     },
     {
-      "category": "News",
       "name": "The New York Times",
-      "url": "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml"
+      "url": "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",
+      "category": "News",
+      "enabled": true
     },
     {
-      "category": "News",
       "name": "CNN",
-      "url": "http://rss.cnn.com/rss/edition.rss"
-    },
-    {
+      "url": "http://rss.cnn.com/rss/edition.rss",
       "category": "News",
+      "enabled": true
+    },
+    {
       "name": "NPR News",
-      "url": "https://www.npr.org/rss/rss.php?id=1001"
+      "url": "https://www.npr.org/rss/rss.php?id=1001",
+      "category": "News",
+      "enabled": true
     },
     {
-      "category": "Science",
       "name": "SciTechDaily",
-      "url": "https://scitechdaily.com/feed/"
+      "url": "https://scitechdaily.com/feed/",
+      "category": "Science",
+      "enabled": true
     },
     {
-      "category": "Business",
       "name": "Bloomberg",
-      "url": "https://www.bloomberg.com/feed/podcast/etf-report.xml"
-    },
-    {
+      "url": "https://www.bloomberg.com/feed/podcast/etf-report.xml",
       "category": "Business",
+      "enabled": true
+    },
+    {
       "name": "Financial Times",
-      "url": "https://www.ft.com/?format=rss"
+      "url": "https://www.ft.com/?format=rss",
+      "category": "Business",
+      "enabled": true
     },
     {
-      "category": "Health",
       "name": "WebMD",
-      "url": "https://www.webmd.com/rss/news_breaking.xml"
+      "url": "https://www.webmd.com/rss/news_breaking.xml",
+      "category": "Health",
+      "enabled": true
     },
     {
-      "category": "Health",
       "name": "Medical News Today",
-      "url": "https://www.medicalnewstoday.com/rss"
+      "url": "https://www.medicalnewstoday.com/rss",
+      "category": "Health",
+      "enabled": true
     },
     {
       "name": "Hacker News",
@@ -212,6 +244,30 @@
       "name": "Nature Briefing",
       "url": "https://www.nature.com/briefing/rss",
       "category": "Science",
+      "enabled": true
+    },
+    {
+      "name": "Metal Injection",
+      "url": "http://feeds.feedburner.com/metalinjection",
+      "category": "Music.opml",
+      "enabled": true
+    },
+    {
+      "name": "IndieWire",
+      "url": "https://www.indiewire.com/feed",
+      "category": "Movies.opml",
+      "enabled": true
+    },
+    {
+      "name": "Code Wall",
+      "url": "https://www.codewall.co.uk/feed/",
+      "category": "Web Development.opml",
+      "enabled": true
+    },
+    {
+      "name": "David Walsh Blog",
+      "url": "https://davidwalsh.name/feed",
+      "category": "Web Development.opml",
       "enabled": true
     }
   ]

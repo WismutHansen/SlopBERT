@@ -10,6 +10,9 @@ import pytz
 import random
 import feedparser
 import tldextract
+import re
+import xml.etree.ElementTree as ET
+import requests
 from time import sleep
 from concurrent.futures import (
     ThreadPoolExecutor,
@@ -17,6 +20,8 @@ from concurrent.futures import (
     TimeoutError,
 )
 from ast import literal_eval
+from dataclasses import dataclass
+from typing import Dict, List, Optional
 
 from rich.console import Console
 from rich.table import Table
@@ -72,6 +77,168 @@ app_title = """
             ███████║███████╗╚██████╔╝██║     ██████╔╝███████╗██║  ██║   ██║
             ╚══════╝╚══════╝ ╚═════╝ ╚═╝     ╚═════╝ ╚══════╝╚═╝  ╚═╝   ╚═╝
             """
+
+
+@dataclass
+class Feed:
+    name: str
+    url: str
+    category: str
+    enabled: bool = True
+
+
+class FeedDiscovery:
+    def __init__(self, feeds_file: str = FEEDS_FILE):
+        self.feeds_file = feeds_file
+        self.repo_base_url = "https://raw.githubusercontent.com/spians/awesome-RSS-feeds/master"
+        self.cache_file = "feed_discovery_cache.json"
+        self.cache_duration = 3600  # 1 hour cache
+        
+    def fetch_awesome_feeds(self) -> Dict[str, List[Feed]]:
+        """Fetch and parse feeds from the awesome-rss-feeds repository with caching."""
+        # Try to load from cache first
+        cached_data = self._load_from_cache()
+        if cached_data:
+            return cached_data
+            
+        try:
+            readme_url = f"{self.repo_base_url}/README.md"
+            response = requests.get(readme_url, timeout=15)
+            response.raise_for_status()
+            
+            feeds_data = self._parse_readme_content(response.text)
+            
+            # Save to cache
+            self._save_to_cache(feeds_data)
+            
+            return feeds_data
+        except Exception as e:
+            console.print(f"[red]Error fetching feeds: {e}[/red]")
+            return {}
+    
+    def _load_from_cache(self) -> Optional[Dict[str, List[Feed]]]:
+        """Load feeds from disk cache if valid."""
+        try:
+            if not os.path.exists(self.cache_file):
+                return None
+                
+            with open(self.cache_file, 'r') as f:
+                cache_data = json.load(f)
+            
+            # Check if cache is still valid
+            cache_time = cache_data.get('timestamp', 0)
+            current_time = datetime.datetime.now().timestamp()
+            
+            if current_time - cache_time > self.cache_duration:
+                return None
+            
+            # Convert cached data back to Feed objects
+            feeds_by_category = {}
+            for category, feed_list in cache_data.get('feeds', {}).items():
+                feeds_by_category[category] = [
+                    Feed(**feed_data) for feed_data in feed_list
+                ]
+            
+            return feeds_by_category
+            
+        except Exception:
+            return None
+    
+    def _save_to_cache(self, feeds_data: Dict[str, List[Feed]]) -> None:
+        """Save feeds to disk cache."""
+        try:
+            # Convert Feed objects to dicts
+            cache_feeds = {}
+            for category, feed_list in feeds_data.items():
+                cache_feeds[category] = [
+                    {
+                        'name': feed.name,
+                        'url': feed.url,
+                        'category': feed.category,
+                        'enabled': feed.enabled
+                    }
+                    for feed in feed_list
+                ]
+            
+            cache_data = {
+                'timestamp': datetime.datetime.now().timestamp(),
+                'feeds': cache_feeds
+            }
+            
+            with open(self.cache_file, 'w') as f:
+                json.dump(cache_data, f, indent=2)
+                
+        except Exception as e:
+            console.print(f"[dim red]Warning: Could not save cache: {e}[/dim red]")
+    
+    def _parse_readme_content(self, content: str) -> Dict[str, List[Feed]]:
+        """Parse the README content to extract categorized feeds."""
+        feeds_by_category = {}
+        
+        # Look for OPML file links instead of parsing tables
+        opml_pattern = r'\[([^]]+)\]\(([^)]+\.opml)\)'
+        matches = re.findall(opml_pattern, content)
+        
+        for category_name, opml_url in matches:
+            if 'without-category' in opml_url:
+                continue  # Skip the without-category versions
+                
+            # Clean up category name
+            category_name = category_name.replace(' (with category)', '').strip()
+            category_name = category_name.replace('.opml', '')
+            
+            # Fetch and parse OPML file
+            feeds = self._fetch_opml_feeds(opml_url, category_name)
+            if feeds:
+                feeds_by_category[category_name] = feeds
+        
+        return feeds_by_category
+    
+    def _fetch_opml_feeds(self, opml_url: str, default_category: str) -> List[Feed]:
+        """Fetch and parse feeds from an OPML file."""
+        try:
+            # Make URL absolute if it's relative
+            if not opml_url.startswith('http'):
+                opml_url = f"{self.repo_base_url}/{opml_url}"
+            
+            response = requests.get(opml_url, timeout=10)
+            response.raise_for_status()
+            
+            # Clean up common XML issues in the content
+            content = response.text
+            # Replace unescaped ampersands in URLs/text
+            content = re.sub(r'&(?![a-zA-Z0-9#]+;)', '&amp;', content)
+            
+            # Parse OPML XML
+            root = ET.fromstring(content)
+            feeds = []
+            
+            # Find all outline elements with xmlUrl (RSS feeds)
+            for outline in root.findall('.//outline[@xmlUrl]'):
+                name = outline.get('title') or outline.get('text', 'Unknown Feed')
+                url = outline.get('xmlUrl')
+                category = outline.get('category') or default_category
+                
+                if url:
+                    feeds.append(Feed(name=name, url=url, category=category))
+            
+            return feeds
+            
+        except Exception:
+            # Silently skip malformed OPML files
+            return []
+    
+    def load_current_feeds(self) -> List[Feed]:
+        """Load existing feeds from the feeds file."""
+        try:
+            with open(self.feeds_file, 'r') as f:
+                data = json.load(f)
+                return [Feed(**feed) for feed in data.get('feeds', [])]
+        except FileNotFoundError:
+            return []
+        except Exception as e:
+            console.print(f"[red]Error loading feeds: {e}[/red]")
+            return []
 
 ############################################################################
 # KEY CAPTURE (ARROW, j/k, space, q, enter)
@@ -150,6 +317,76 @@ def interactive_menu_in_layout(layout, live, title: str, items: list[str]) -> in
             position = (position - 1) % len(items)
         elif key == "down":
             position = (position + 1) % len(items)
+        elif key == "enter":
+            return position
+        elif key == "q":
+            return -1
+
+
+def interactive_scrollable_menu(layout, live, title: str, items: list[str], max_visible: int = 15) -> int:
+    """Interactive menu with scrolling support for long lists."""
+    position = 0
+    scroll_offset = 0
+    
+    while True:
+        # Calculate visible window
+        total_items = len(items)
+        
+        if total_items <= max_visible:
+            # Show all items if they fit
+            visible_items = items
+            visible_start = 0
+        else:
+            # Calculate scroll window
+            if position < scroll_offset:
+                scroll_offset = position
+            elif position >= scroll_offset + max_visible:
+                scroll_offset = position - max_visible + 1
+            
+            visible_start = scroll_offset
+            visible_items = items[scroll_offset:scroll_offset + max_visible]
+        
+        # Build table
+        table = Table(show_header=False, box=None, pad_edge=True)
+        table.add_column("", justify="right", width=2)
+        table.add_column("Menu", justify="left", style="bold")
+        
+        for i, item in enumerate(visible_items):
+            actual_index = visible_start + i
+            if actual_index == position:
+                table.add_row(
+                    "[bold magenta]>[/bold magenta]",
+                    f"[reverse blue]{item}[/reverse blue]",
+                )
+            else:
+                table.add_row("", item)
+        
+        # Add pagination info if needed
+        if total_items > max_visible:
+            pagination_info = f"Showing {visible_start + 1}-{min(visible_start + max_visible, total_items)} of {total_items}"
+            scroll_hint = "Use ↑/↓ to scroll"
+            title_with_info = f"{title} | {pagination_info}"
+            subtitle = scroll_hint
+        else:
+            title_with_info = title
+            subtitle = None
+        
+        centered_menu = Align.center(table, vertical="middle")
+        body_panel = Panel(
+            centered_menu, 
+            border_style="blue", 
+            expand=True, 
+            title=title_with_info,
+            subtitle=subtitle
+        )
+        layout["body"].update(body_panel)
+        live.refresh()
+        
+        key = read_key_sequence()
+        if key == "up":
+            position = (position - 1) % total_items
+        elif key == "down":
+            position = (position + 1) % total_items
         elif key == "enter":
             return position
         elif key == "q":
@@ -1230,93 +1467,309 @@ def _toggle_sources_status(feeds, layout, live):
 
 
 def _import_curated_feeds(data, layout, live):
-    curated = [
-        {
-            "name": "TechCrunch",
-            "url": "https://techcrunch.com/rss",
-            "category": "Technology",
-            "enabled": True,
-        },
-        {
-            "name": "Wired",
-            "url": "https://www.wired.com/feed",
-            "category": "Technology",
-            "enabled": True,
-        },
-        {
-            "name": "The Verge",
-            "url": "https://www.theverge.com/rss/index.xml",
-            "category": "Technology",
-            "enabled": True,
-        },
-        {
-            "name": "Hacker News",
-            "url": "https://hnrss.org/frontpage",
-            "category": "Technology",
-            "enabled": True,
-        },
-        {
-            "name": "BBC News",
-            "url": "http://feeds.bbci.co.uk/news/rss.xml",
-            "category": "News",
-            "enabled": True,
-        },
-        {
-            "name": "Reuters Top News",
-            "url": "https://www.reutersagency.com/feed/?best-topics=top-news",
-            "category": "News",
-            "enabled": True,
-        },
-        {
-            "name": "Ars Technica",
-            "url": "http://feeds.arstechnica.com/arstechnica/index/",
-            "category": "Technology",
-            "enabled": True,
-        },
-        {
-            "name": "Nature Briefing",
-            "url": "https://www.nature.com/briefing/rss",
-            "category": "Science",
-            "enabled": True,
-        },
-        {
-            "name": "Variety",
-            "url": "https://variety.com/feed/",
-            "category": "Entertainment",
-            "enabled": True,
-        },
-    ]
-    added_count = 0
-    feeds = data.setdefault("feeds", [])
-    existing_urls = {feed.get("url") for feed in feeds if feed.get("url")}
-    for feed_to_add in curated:
-        if feed_to_add["url"] not in existing_urls:
-            feeds.append(feed_to_add)
-            added_count += 1
-    if added_count > 0:
+    """Interactive feed discovery and import from awesome-rss-feeds repository."""
+    layout["body"].update(
+        Panel(
+            Align.center("[cyan]🔍 Fetching feed recommendations from awesome-rss-feeds...[/cyan]"),
+            border_style="cyan",
+            expand=True,
+        )
+    )
+    live.refresh()
+    
+    discovery = FeedDiscovery()
+    available_feeds = discovery.fetch_awesome_feeds()
+    
+    if not available_feeds:
         layout["body"].update(
             Panel(
-                Align.center(
-                    f"[green]Imported {added_count} new curated feeds.[/green]"
-                ),
+                Align.center("[red]❌ Failed to fetch feeds from repository[/red]"),
                 expand=True,
             )
         )
         live.refresh()
-        sleep(1.5)
-        return True
-    else:
-        layout["body"].update(
-            Panel(
-                Align.center(
-                    "[yellow]No new curated feeds to import (already exist).[/yellow]"
-                ),
-                expand=True,
-            )
-        )
-        live.refresh()
-        sleep(1.5)
+        sleep(2)
         return False
+    
+    current_feeds = discovery.load_current_feeds()
+    current_urls = {feed.url for feed in current_feeds}
+    
+    # Filter out categories with no new feeds
+    available_feeds = {
+        category: feeds for category, feeds in available_feeds.items()
+        if any(feed.url not in current_urls for feed in feeds)
+    }
+    
+    if not available_feeds:
+        layout["body"].update(
+            Panel(
+                Align.center("[yellow]✅ All available feeds are already in your collection![/yellow]"),
+                expand=True,
+            )
+        )
+        live.refresh()
+        sleep(2)
+        return False
+    
+    total_feeds = sum(len(feeds) for feeds in available_feeds.values())
+    new_feeds_count = sum(
+        len([f for f in feeds if f.url not in current_urls]) 
+        for feeds in available_feeds.values()
+    )
+    
+    layout["body"].update(
+        Panel(
+            Align.center(
+                f"[green]✅ Found {total_feeds} feeds in {len(available_feeds)} categories\n"
+                f"📊 {new_feeds_count} new feeds available to add[/green]"
+            ),
+            expand=True,
+        )
+    )
+    live.refresh()
+    sleep(1.5)
+    
+    while True:
+        # Display categories
+        category_items = list(available_feeds.keys()) + ["🔍 Browse All Categories", "🔙 Return to Sources Menu"]
+        
+        choice = interactive_scrollable_menu(
+            layout, live, "📚 RSS Feed Discovery - Select Category", category_items, max_visible=12
+        )
+        
+        if choice == -1 or choice == len(category_items) - 1:
+            return False
+        elif choice == len(category_items) - 2:
+            # Browse all categories
+            _show_all_categories_summary(available_feeds, current_urls, layout, live)
+            continue
+        else:
+            # Browse specific category
+            category = category_items[choice]
+            feeds = available_feeds[category]
+            added = _browse_and_select_feeds(category, feeds, current_urls, data, layout, live)
+            if added:
+                return True
+
+
+def _show_all_categories_summary(available_feeds: Dict[str, List[Feed]], current_urls: set, layout, live):
+    """Show summary of all categories with new feed counts."""
+    
+    # Create scrollable content for large category lists
+    categories = list(available_feeds.items())
+    
+    if len(categories) <= 20:
+        # Show table view for smaller lists
+        table = Table(title="📊 Feed Categories Summary", expand=True, box=None)
+        table.add_column("Category", style="cyan", overflow="fold")
+        table.add_column("New", style="green", width=8, justify="center")
+        table.add_column("Total", style="yellow", width=8, justify="center")
+        
+        for category, feeds in categories:
+            new_count = sum(1 for feed in feeds if feed.url not in current_urls)
+            total_count = len(feeds)
+            table.add_row(category, str(new_count), str(total_count))
+        
+        panel = Panel(table, expand=True, border_style="blue")
+        layout["body"].update(panel)
+        live.refresh()
+        wait_for_key(layout, live, "Press any key to return to category selection...")
+    else:
+        # Use scrollable format for large lists
+        position = 0
+        max_visible = 18
+        
+        while True:
+            # Calculate visible window
+            total_items = len(categories)
+            scroll_offset = max(0, min(position - max_visible // 2, total_items - max_visible))
+            visible_categories = categories[scroll_offset:scroll_offset + max_visible]
+            
+            # Build table
+            table = Table(title="📊 Feed Categories Summary", expand=True, box=None)
+            table.add_column("", width=2, justify="center")
+            table.add_column("Category", style="cyan", overflow="fold")
+            table.add_column("New", style="green", width=8, justify="center")
+            table.add_column("Total", style="yellow", width=8, justify="center")
+            
+            for i, (category, feeds) in enumerate(visible_categories):
+                actual_index = scroll_offset + i
+                new_count = sum(1 for feed in feeds if feed.url not in current_urls)
+                total_count = len(feeds)
+                
+                indicator = "▶" if actual_index == position else " "
+                row_style = "reverse blue" if actual_index == position else ""
+                
+                table.add_row(
+                    indicator,
+                    category, 
+                    str(new_count), 
+                    str(total_count),
+                    style=row_style
+                )
+            
+            # Add pagination info
+            pagination_info = f"Showing {scroll_offset + 1}-{min(scroll_offset + max_visible, total_items)} of {total_items}"
+            title_with_info = f"📊 Feed Categories Summary | {pagination_info}"
+            
+            panel = Panel(
+                table, 
+                expand=True, 
+                border_style="blue",
+                title=title_with_info,
+                subtitle="Navigate: ↑/↓ | Back: q or Enter"
+            )
+            layout["body"].update(panel)
+            live.refresh()
+            
+            key = read_key_sequence()
+            if key == "up":
+                position = (position - 1) % total_items
+            elif key == "down":
+                position = (position + 1) % total_items
+            elif key in ("q", "enter"):
+                break
+
+
+def _browse_and_select_feeds(category: str, feeds: List[Feed], current_urls: set, data: dict, layout, live) -> bool:
+    """Browse and select feeds from a specific category."""
+    new_feeds = [feed for feed in feeds if feed.url not in current_urls]
+    
+    if not new_feeds:
+        layout["body"].update(
+            Panel(
+                Align.center(f"[yellow]✅ All feeds from {category} are already in your collection![/yellow]"),
+                expand=True,
+            )
+        )
+        live.refresh()
+        sleep(2)
+        return False
+    
+    while True:
+        # Display feeds in category
+        table = Table(title=f"📡 {category} Feeds ({len(new_feeds)} new)", expand=True, box=None)
+        table.add_column("No.", justify="right", style="dim", width=4)
+        table.add_column("Feed Name", style="cyan", overflow="fold")
+        table.add_column("URL", style="green", overflow="fold")
+        
+        for i, feed in enumerate(new_feeds, 1):
+            table.add_row(str(i), feed.name, feed.url)
+        
+        panel = Panel(table, expand=True, border_style="yellow")
+        layout["body"].update(panel)
+        live.refresh()
+        
+        # Selection menu
+        selection_items = [
+            "🎯 Select specific feeds to add",
+            "✅ Add ALL new feeds from this category", 
+            "🔙 Back to categories"
+        ]
+        
+        choice = interactive_menu_in_layout(
+            layout, live, f"📡 {category} - Choose Action", selection_items
+        )
+        
+        if choice == -1 or choice == 2:
+            return False
+        elif choice == 1:
+            # Add all feeds
+            return _add_feeds_to_collection(new_feeds, data, layout, live)
+        elif choice == 0:
+            # Select specific feeds
+            return _select_specific_feeds(new_feeds, data, layout, live)
+
+
+def _select_specific_feeds(feeds: List[Feed], data: dict, layout, live) -> bool:
+    """Allow user to select specific feeds via interactive checkboxes."""
+    selected = [False] * len(feeds)
+    position = 0
+    
+    while True:
+        table = Table(
+            title=f"Select Feeds to Add (Space to toggle, Enter to confirm)",
+            show_header=True,
+            header_style="bold magenta",
+            box=None,
+        )
+        table.add_column("Sel", width=4, justify="center")
+        table.add_column("No.", justify="right", style="dim", width=4)
+        table.add_column("Feed Name", style="cyan", overflow="fold")
+        table.add_column("URL", style="green", overflow="fold")
+        
+        for i, feed in enumerate(feeds):
+            checkbox = "[green]✓[/green]" if selected[i] else " "
+            row_style = "reverse blue" if i == position else ""
+            table.add_row(
+                checkbox, 
+                str(i + 1), 
+                feed.name, 
+                feed.url,
+                style=row_style
+            )
+        
+        footer_text = (
+            f"Selected: {sum(selected)} feeds | "
+            "Navigate: ↑/↓/j/k | Toggle: Space | Confirm: Enter | Cancel: q"
+        )
+        
+        panel = Panel(
+            table, 
+            expand=True, 
+            border_style="blue",
+            subtitle=footer_text
+        )
+        layout["body"].update(panel)
+        live.refresh()
+        
+        key = read_key_sequence()
+        
+        if key in ("up", "k"):
+            position = (position - 1) % len(feeds)
+        elif key in ("down", "j"):
+            position = (position + 1) % len(feeds)
+        elif key == "space":
+            selected[position] = not selected[position]
+        elif key == "enter":
+            selected_feeds = [feed for i, feed in enumerate(feeds) if selected[i]]
+            if selected_feeds:
+                return _add_feeds_to_collection(selected_feeds, data, layout, live)
+            else:
+                layout["body"].update(
+                    Panel(
+                        Align.center("[yellow]No feeds selected.[/yellow]"),
+                        expand=True,
+                    )
+                )
+                live.refresh()
+                sleep(1)
+                return False
+        elif key.lower() == "q":
+            return False
+
+
+def _add_feeds_to_collection(selected_feeds: List[Feed], data: dict, layout, live) -> bool:
+    """Add selected feeds to the collection."""
+    feeds_list = data.setdefault("feeds", [])
+    
+    for feed in selected_feeds:
+        feeds_list.append({
+            "name": feed.name,
+            "url": feed.url,
+            "category": feed.category,
+            "enabled": True
+        })
+    
+    layout["body"].update(
+        Panel(
+            Align.center(f"[green]✅ Added {len(selected_feeds)} feeds to your collection![/green]"),
+            expand=True,
+        )
+    )
+    live.refresh()
+    sleep(1.5)
+    return True
 
 
 ############################################################################
